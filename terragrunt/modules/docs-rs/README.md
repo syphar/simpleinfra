@@ -210,6 +210,11 @@ Verify web, watcher, and one-off admin/release tasks in staging before productio
 rollout.
 See [shared task monitoring configuration](../ecs-task/README.md).
 
+## Load test
+
+See [`load-test/`](load-test/README.md) for replaying legacy nginx access logs
+against the new load balancer.
+
 [terraform]: https://terraform.io
 [docs.rs]: https://docs.rs
 [ECS]: https://aws.amazon.com/ecs

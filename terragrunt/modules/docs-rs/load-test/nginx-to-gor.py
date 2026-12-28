@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Convert legacy docs.rs nginx access logs into a GoReplay (`gor`) input file.
+
+Expects the legacy log_format:
+
+    '$remote_addr - $remote_user [$time_local] "$request" $status
+     $body_bytes_sent $request_time "$http_referer" "$http_user_agent"'
+
+Only GET and HEAD requests are kept: the log has no request bodies.
+
+Usage: nginx-to-gor.py access.log [more.log ...] > requests.gor
+"""
+
+import re
+import secrets
+import sys
+from datetime import datetime
+
+LINE = re.compile(
+    rb'^\S+ - \S+ \[(?P<time>[^\]]+)\] "(?P<method>GET|HEAD) (?P<path>\S+) HTTP/[\d.]+" '
+    rb'\d{3} \d+ [\d.]+ "(?P<referer>[^"]*)" "(?P<agent>[^"]*)"$'
+)
+SEPARATOR = "\n🐵🙈🙉\n".encode()
+
+
+def request(method, path, referer, agent):
+    # `gor` replaces Host with the --output-http target.
+    headers = [b"Host: docs.rs", b"User-Agent: " + agent]
+    if referer not in (b"", b"-"):
+        headers.append(b"Referer: " + referer)
+    return method + b" " + path + b" HTTP/1.1\r\n" + b"\r\n".join(headers) + b"\r\n\r\n"
+
+
+def convert(lines, out):
+    """Write one gor record per request; returns (written, skipped)."""
+    written = skipped = 0
+    # nginx logs whole seconds; spread each second's requests evenly over it,
+    # so the replay doesn't send them all at once.
+    second, batch = 0, []
+
+    def flush():
+        for i, raw in enumerate(batch):
+            ts = second + i * 1_000_000_000 // len(batch)
+            out.write(b"1 %s %d 0\n" % (secrets.token_hex(12).encode(), ts) + raw + SEPARATOR)
+
+    for line in lines:
+        m = LINE.match(line.rstrip(b"\r\n"))
+        if not m:
+            skipped += 1
+            continue
+        ts = int(datetime.strptime(m["time"].decode(), "%d/%b/%Y:%H:%M:%S %z").timestamp()) * 1_000_000_000
+        if ts != second:
+            flush()
+            second, batch = ts, []
+        batch.append(request(m["method"], m["path"], m["referer"], m["agent"]))
+        written += 1
+    flush()
+    return written, skipped
+
+
+def main():
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    written = skipped = 0
+    for path in sys.argv[1:]:
+        with open(path, "rb") as f:
+            w, s = convert(f, sys.stdout.buffer)
+        written, skipped = written + w, skipped + s
+    print(f"{written} requests written, {skipped} lines skipped", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

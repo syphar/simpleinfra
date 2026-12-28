@@ -1,0 +1,45 @@
+# Load test
+
+Replays legacy docs.rs nginx access logs against the new load balancer with
+[GoReplay](https://github.com/buger/goreplay) (`gor`, tested with 1.3.3). The
+legacy nginx only sees what Fastly passes to the origin, so the replay
+reproduces the origin load 1:1. Only GET and HEAD requests are replayed, since
+the log has no request bodies.
+
+## Before running
+
+- The new environment has the full prod database, S3 is in sync, and the
+  build queue and builds are locked.
+- The load balancer only accepts Fastly's IPs (`restrict_ingress_to_fastly`):
+  temporarily allow the public IP of the machine running `gor`.
+- Run `gor` in the load balancer's region, so client latency stays small.
+
+## Run
+
+```sh
+# one record per request, timestamps taken from the log
+./nginx-to-gor.py access.log > requests.gor
+
+# replay at 2x speed ("|100%" is real time)
+gor --input-file 'requests.gor|200%' \
+    --output-http https://ecs.docs-rs-prod.rust-lang.net \
+    --http-set-header "x-origin-auth: $ORIGIN_AUTH" \
+    --output-http-timeout 120s \
+    --output-http-stats
+```
+
+- `gor` replaces the Host header with the `--output-http` host, which is
+  what the load balancer's listener rule expects.
+- `$ORIGIN_AUTH` is the value of the `/docs-rs/origin-auth` SSM parameter.
+- `--input-file-dry-run` prints the record count and replay duration without
+  sending anything. `--input-file-loop` repeats the file.
+- nginx logs whole seconds, so the converter spreads each second's requests
+  evenly over it.
+
+Start at 1x with a peak hour, then raise the speed to find the headroom.
+Watch APM latency and errors, load balancer 5xx and target response time,
+ECS CPU and memory, and RDS CPU and connections in Datadog. Compare latencies
+with the legacy `$request_time` field. Check that the machine running `gor`
+isn't the bottleneck.
+
+Test the converter with `python3 -m unittest test_nginx_to_gor.py`.
