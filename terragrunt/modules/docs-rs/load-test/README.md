@@ -26,12 +26,14 @@ the log has no request bodies.
 gor --input-file 'requests.gor|100%' \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
     --output-http-workers-min 300 --output-http-workers 1500 \
-    --output-http-timeout 30s \
+    --output-http-timeout 10s \
     --stats --output-http-stats
 ```
 
 - `gor` replaces the Host header with the `--output-http` host, which is
   what the load balancer's listener rule expects.
+- `--output-http-timeout 10s` cancels slower requests; a docs.rs page taking
+  over 10s counts as failed anyway, and it frees the worker.
 - `.gz` input files work as they are.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
