@@ -26,11 +26,15 @@ gor --input-file 'requests.gor|200%' \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
     --http-set-header "x-origin-auth: $ORIGIN_AUTH" \
     --output-http-timeout 120s \
-    --output-http-stats
+    --stats --output-http-stats
 ```
 
 - `gor` replaces the Host header with the `--output-http` host, which is
   what the load balancer's listener rule expects.
+- `--stats --output-http-stats` prints, every 5s, the output queue (latest,
+  mean, max), requests sent, requests per second and goroutines. A growing
+  queue means the origin can't keep up. Both flags are needed. There are no
+  latencies or status codes here; take those from Datadog.
 - `$ORIGIN_AUTH` is the value of the `/docs-rs/origin-auth` SSM parameter.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
