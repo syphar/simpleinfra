@@ -27,6 +27,7 @@ gor --input-file 'requests.gor|100%' \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
     --output-http-workers-min 300 --output-http-workers 1500 \
     --output-http-timeout 10s \
+    --http-disallow-url '^/releases/search' \
     --stats --output-http-stats
 ```
 
@@ -34,6 +35,10 @@ gor --input-file 'requests.gor|100%' \
   what the load balancer's listener rule expects.
 - `--output-http-timeout 10s` cancels slower requests; a docs.rs page taking
   over 10s counts as failed anyway, and it frees the worker.
+- `--http-disallow-url '^/releases/search'` skips searches: docs.rs forwards
+  them to the real crates.io, where all docs.rs requests with the token share
+  one rate limit. Exceeding it could block live docs.rs too. Keep this in
+  every run.
 - `gor` reads gzipped input (`requests.gor.gz`) as it is; write one with
   `nginx-to-gor ... | pigz -1 > requests.gor.gz`.
 - `--input-file-dry-run` prints the record count and replay duration without
