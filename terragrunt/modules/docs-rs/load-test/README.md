@@ -35,6 +35,10 @@ gor --input-file 'requests.gor|200%' \
   mean, max), requests sent, requests per second and goroutines. A growing
   queue means the origin can't keep up. Both flags are needed. There are no
   latencies or status codes here; take those from Datadog.
+- For lag, latencies and status codes, add `--output-http-track-response
+  --middleware "./replay-stats.py 200"` (same speed as the input). See
+  `replay-stats.py` for its output. It gets every response body through a
+  pipe, so watch its CPU at high rates.
 - `$ORIGIN_AUTH` is the value of the `/docs-rs/origin-auth` SSM parameter.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
