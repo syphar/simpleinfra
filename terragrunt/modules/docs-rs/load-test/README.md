@@ -42,8 +42,12 @@ gor --input-file 'requests.gor|200%' \
 - `$ORIGIN_AUTH` is the value of the `/docs-rs/origin-auth` SSM parameter.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
-- nginx logs whole seconds, so the converter spreads each second's requests
-  evenly over it.
+- `|100%` replays at the log's own pace, gaps included. Don't pass
+  `--input-file-max-wait`, which shortens gaps.
+- `gor` sleeps from one record to the next and never catches up, so any delay
+  adds up. `replay-stats.py` shows it as `lag`. nginx logs whole seconds; the
+  converter spreads each second's requests over 10 slots, which kept a local
+  500 rps replay on schedule (one slot per request fell ~3% behind).
 
 Start at 1x with a peak hour, then raise the speed to find the headroom.
 Watch APM latency and errors, load balancer 5xx and target response time,

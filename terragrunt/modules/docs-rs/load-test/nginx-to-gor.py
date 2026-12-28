@@ -24,6 +24,7 @@ LINE = re.compile(
     rb'^\S+ - \S+ \[(?P<time>[^\]]+)\] "(?P<method>GET|HEAD) (?P<path>\S+) HTTP/[\d.]+" '
     rb'\d{3} \d+ [\d.]+ "(?P<referer>[^"]*)" "(?P<agent>[^"]*)"$'
 )
+SLOTS = 10
 SEPARATOR = "\n🐵🙈🙉\n".encode()
 
 
@@ -38,13 +39,14 @@ def request(method, path, referer, agent):
 def convert(lines, out):
     """Write one gor record per request; returns (written, skipped)."""
     written = skipped = 0
-    # nginx logs whole seconds; spread each second's requests evenly over it,
-    # so the replay doesn't send them all at once.
+    # nginx logs whole seconds; spread each second's requests over 10 slots.
+    # gor sleeps between records and never catches up, so one sleep per request
+    # drifted ~3% behind at 500 rps; 10 sleeps per second keep it on schedule.
     second, batch = 0, []
 
     def flush():
         for i, raw in enumerate(batch):
-            ts = second + i * 1_000_000_000 // len(batch)
+            ts = second + i * SLOTS // len(batch) * (1_000_000_000 // SLOTS)
             out.write(b"1 %s %d 0\n" % (secrets.token_hex(12).encode(), ts) + raw + SEPARATOR)
 
     for line in lines:
