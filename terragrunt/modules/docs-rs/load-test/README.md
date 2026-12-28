@@ -10,8 +10,9 @@ the log has no request bodies.
 
 - The new environment has the full prod database, S3 is in sync, and the
   build queue and builds are locked.
-- The load balancer only accepts Fastly's IPs (`restrict_ingress_to_fastly`):
-  temporarily allow the public IP of the machine running `gor`.
+- Once the load balancer only accepts Fastly (`restrict_ingress_to_fastly`,
+  `require_origin_auth`), allow the `gor` machine's IP and add
+  `--http-set-header "x-origin-auth: <value>"`.
 - Run `gor` in the load balancer's region, so client latency stays small.
 
 ## Run
@@ -24,7 +25,6 @@ the log has no request bodies.
 # replay at 2x speed ("|100%" is real time)
 gor --input-file 'requests.gor|200%' \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
-    --http-set-header "x-origin-auth: $ORIGIN_AUTH" \
     --output-http-timeout 120s \
     --stats --output-http-stats
 ```
@@ -39,7 +39,6 @@ gor --input-file 'requests.gor|200%' \
   --middleware "./replay-stats.py 200"` (same speed as the input). See
   `replay-stats.py` for its output. It gets every response body through a
   pipe, so watch its CPU at high rates.
-- `$ORIGIN_AUTH` is the value of the `/docs-rs/origin-auth` SSM parameter.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
 - `|100%` replays at the log's own pace, gaps included. Don't pass
@@ -48,6 +47,22 @@ gor --input-file 'requests.gor|200%' \
   adds up. `replay-stats.py` shows it as `lag`. nginx logs whole seconds; the
   converter spreads each second's requests over 10 slots, which kept a local
   500 rps replay on schedule (one slot per request fell ~3% behind).
+
+## Shorter runs
+
+`gor` has `--exit-after <duration>` for a fixed duration, but no request
+count limit. For a count or a time window, convert only part of the log:
+
+```sh
+# replay for 30 minutes, then stop
+gor --input-file 'requests.gor|100%' --exit-after 30m ...
+
+# the first 100k requests
+zcat access.log.2.gz | head -n 100000 | ./nginx-to-gor.py /dev/stdin > first-100k.gor
+
+# one hour of the log, e.g. 14:00-14:59 UTC
+zcat access.log.2.gz | grep -F '[25/Dec/2026:14:' | ./nginx-to-gor.py /dev/stdin > hour.gor
+```
 
 Start at 1x with a peak hour, then raise the speed to find the headroom.
 Watch APM latency and errors, load balancer 5xx and target response time,
