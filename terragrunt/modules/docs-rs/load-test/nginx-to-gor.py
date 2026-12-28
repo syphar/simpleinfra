@@ -8,7 +8,7 @@ Expects the legacy log_format:
 
 Only GET and HEAD requests are kept: the log has no request bodies.
 
-Usage: nginx-to-gor.py access.log [access.log.2.gz ...] > requests.gor
+Usage: nginx-to-gor.py access.log.2.gz access.log.1 access.log > requests.gor
 
 Files ending in `.gz` (rotated logs) are read compressed. Pass files oldest
 first: `gor` replays in file order and only sorts small reorderings.

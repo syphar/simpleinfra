@@ -20,7 +20,7 @@ the log has no request bodies.
 ```sh
 # one record per request, timestamps taken from the log; .gz files work too,
 # pass them oldest first
-./nginx-to-gor.py access.log access.log.2.gz > requests.gor
+./nginx-to-gor.py access.log.2.gz access.log.1 access.log > requests.gor
 
 # replay at real speed ("|200%" is 2x)
 gor --input-file 'requests.gor|100%' \
