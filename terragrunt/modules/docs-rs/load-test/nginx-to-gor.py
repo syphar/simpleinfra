@@ -8,9 +8,13 @@ Expects the legacy log_format:
 
 Only GET and HEAD requests are kept: the log has no request bodies.
 
-Usage: nginx-to-gor.py access.log [more.log ...] > requests.gor
+Usage: nginx-to-gor.py access.log [access.log.2.gz ...] > requests.gor
+
+Files ending in `.gz` (rotated logs) are read compressed. Pass files oldest
+first: `gor` replays in file order and only sorts small reorderings.
 """
 
+import gzip
 import re
 import secrets
 import sys
@@ -63,7 +67,7 @@ def main():
         sys.exit(__doc__)
     written = skipped = 0
     for path in sys.argv[1:]:
-        with open(path, "rb") as f:
+        with (gzip.open if path.endswith(".gz") else open)(path, "rb") as f:
             w, s = convert(f, sys.stdout.buffer)
         written, skipped = written + w, skipped + s
     print(f"{written} requests written, {skipped} lines skipped", file=sys.stderr)

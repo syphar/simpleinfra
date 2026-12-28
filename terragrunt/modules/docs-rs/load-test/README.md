@@ -17,8 +17,9 @@ the log has no request bodies.
 ## Run
 
 ```sh
-# one record per request, timestamps taken from the log
-./nginx-to-gor.py access.log > requests.gor
+# one record per request, timestamps taken from the log; .gz files work too,
+# pass them oldest first
+./nginx-to-gor.py access.log access.log.2.gz > requests.gor
 
 # replay at 2x speed ("|100%" is real time)
 gor --input-file 'requests.gor|200%' \
