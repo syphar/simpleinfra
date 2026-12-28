@@ -34,7 +34,8 @@ gor --input-file 'requests.gor|100%' \
   what the load balancer's listener rule expects.
 - `--output-http-timeout 10s` cancels slower requests; a docs.rs page taking
   over 10s counts as failed anyway, and it frees the worker.
-- `.gz` input files work as they are.
+- `gor` reads gzipped input (`requests.gor.gz`) as it is; write one with
+  `nginx-to-gor ... | pigz -1 > requests.gor.gz`.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
 - `|100%` replays at the log's own pace, gaps included. Don't pass
