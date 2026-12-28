@@ -22,31 +22,59 @@ the log has no request bodies.
 # pass them oldest first
 ./nginx-to-gor.py access.log access.log.2.gz > requests.gor
 
-# replay at 2x speed ("|100%" is real time)
-gor --input-file 'requests.gor|200%' \
+# replay at real speed ("|200%" is 2x)
+gor --input-file 'requests.gor|100%' \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
-    --output-http-timeout 120s \
+    --output-http-workers-min 300 --output-http-workers 1500 \
+    --output-http-timeout 30s \
     --stats --output-http-stats
 ```
 
 - `gor` replaces the Host header with the `--output-http` host, which is
   what the load balancer's listener rule expects.
-- `--stats --output-http-stats` prints, every 5s, the output queue (latest,
-  mean, max), requests sent, requests per second and goroutines. A growing
-  queue means the origin can't keep up. Both flags are needed. There are no
-  latencies or status codes here; take those from Datadog.
-- For lag, latencies and status codes, add `--output-http-track-response
-  --middleware "./replay-stats.py 200"` (same speed as the input). See
-  `replay-stats.py` for its output. It gets every response body through a
-  pipe, so watch its CPU at high rates.
+- `.gz` input files work as they are.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
 - `|100%` replays at the log's own pace, gaps included. Don't pass
   `--input-file-max-wait`, which shortens gaps.
-- `gor` sleeps from one record to the next and never catches up, so any delay
-  adds up. `replay-stats.py` shows it as `lag`. nginx logs whole seconds; the
-  converter spreads each second's requests over 10 slots, which kept a local
-  500 rps replay on schedule (one slot per request fell ~3% behind).
+
+### Workers
+
+Open requests are rate × latency. The settings above are sized for crawler
+days, 3k requests per second at ~100 ms p95, so about 300 open:
+
+- `--output-http-workers-min 300`: the converter sends each second's requests
+  in 10 bursts (300 each at 3k/s), so start with that many.
+- `--output-http-workers 1500`: a cap well above normal need. Without it, a
+  slow origin makes `gor` open thousands of connections and the slowness
+  only shows as latency. With it, requests queue up and the replay falls
+  behind, which the stats show.
+
+### Reading the stats
+
+`--stats --output-http-stats` prints every 5s:
+
+```
+output_http:latest,mean,max,count,count/second,gcount
+```
+
+- `count/second` is the rate sent; compare it with the log's rate for the
+  window (e.g. 1,400/s for the busiest hour of a normal day at `|100%`).
+- `latest,mean,max` is the send queue. Near 0 means on schedule. If it
+  grows, all workers are busy: the origin is too slow, or the cap too low.
+  At 1,000 (`--output-http-queue-len`) `gor` stops reading the file; it
+  never catches up, so the replay is behind schedule from then on.
+- `gcount` is goroutines, roughly the open requests.
+- Errors and timeouts aren't counted; `--verbose 1` logs them.
+
+Latencies and status codes come from Datadog: load balancer
+`target_response_time` (measured server side, like nginx's `$request_time`)
+and status codes, APM per endpoint, ECS CPU and memory, RDS. Load balancer
+metrics are per minute and arrive a few minutes late.
+
+nginx logs whole seconds; the converter spreads each second's requests over
+10 slots. `gor` sleeps from one record to the next, and one slot per request
+fell ~3% behind at 500/s in a local test.
 
 ## Shorter runs
 
@@ -64,10 +92,8 @@ zcat access.log.2.gz | head -n 100000 | ./nginx-to-gor.py /dev/stdin > first-100
 zcat access.log.2.gz | grep -F '[25/Dec/2026:14:' | ./nginx-to-gor.py /dev/stdin > hour.gor
 ```
 
-Start at 1x with a peak hour, then raise the speed to find the headroom.
-Watch APM latency and errors, load balancer 5xx and target response time,
-ECS CPU and memory, and RDS CPU and connections in Datadog. Compare latencies
-with the legacy `$request_time` field. Check that the machine running `gor`
-isn't the bottleneck.
+Start at 1x with a peak hour, then raise the speed to find the headroom
+(`|300%` of a normal hour is about a crawler day). Check that the machine
+running `gor` isn't the bottleneck.
 
 Test the converter with `python3 -m unittest test_nginx_to_gor.py`.
