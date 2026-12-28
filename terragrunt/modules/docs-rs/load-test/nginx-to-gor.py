@@ -43,6 +43,7 @@ def convert(lines, out):
     # gor sleeps between records and never catches up, so one sleep per request
     # drifted ~3% behind at 500 rps; 10 sleeps per second keep it on schedule.
     second, batch = 0, []
+    second_text, ts = None, 0
 
     def flush():
         for i, raw in enumerate(batch):
@@ -54,7 +55,9 @@ def convert(lines, out):
         if not m:
             skipped += 1
             continue
-        ts = int(datetime.strptime(m["time"].decode(), "%d/%b/%Y:%H:%M:%S %z").timestamp()) * 1_000_000_000
+        if m["time"] != second_text:  # strptime is slow; lines come in order
+            second_text = m["time"]
+            ts = int(datetime.strptime(second_text.decode(), "%d/%b/%Y:%H:%M:%S %z").timestamp()) * 1_000_000_000
         if ts != second:
             flush()
             second, batch = ts, []
