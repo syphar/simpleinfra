@@ -3,8 +3,8 @@
 Replays legacy docs.rs nginx access logs against the new load balancer with
 [GoReplay](https://github.com/buger/goreplay) (`gor`, tested with 1.3.3). The
 legacy nginx only sees what Fastly passes to the origin, so the replay
-reproduces the origin load 1:1. Only GET and HEAD requests are replayed, since
-the log has no request bodies.
+reproduces the origin load 1:1, except for searches (see below). Only GET and
+HEAD requests are replayed, since the log has no request bodies.
 
 ## Before running
 
@@ -22,13 +22,8 @@ the log has no request bodies.
 # pass them oldest first
 ./nginx-to-gor.py access.log.2.gz access.log.1 access.log > requests.gor
 
-# replay at real speed ("|200%" is 2x)
-gor --input-file 'requests.gor|100%' \
-    --output-http https://ecs.docs-rs-prod.rust-lang.net \
-    --output-http-workers-min 300 --output-http-workers 1500 \
-    --output-http-timeout 10s \
-    --http-disallow-url '^/releases/search' \
-    --stats --output-http-stats
+# replay at real speed (SPEED=200% is 2x)
+./replay.sh requests.gor
 ```
 
 - `gor` replaces the Host header with the `--output-http` host, which is
@@ -43,7 +38,7 @@ gor --input-file 'requests.gor|100%' \
   `nginx-to-gor ... | pigz -1 > requests.gor.gz`.
 - `--input-file-dry-run` prints the record count and replay duration without
   sending anything. `--input-file-loop` repeats the file.
-- `|100%` replays at the log's own pace, gaps included. Don't pass
+- The default speed, `100%`, replays at the log's own pace, gaps included. Don't pass
   `--input-file-max-wait`, which shortens gaps.
 
 ### Workers
@@ -67,7 +62,7 @@ output_http:latest,mean,max,count,count/second,gcount
 ```
 
 - `count/second` is the rate sent; compare it with the log's rate for the
-  window (e.g. 1,400/s for the busiest hour of a normal day at `|100%`).
+  window (e.g. 1,400/s for the busiest hour of a normal day at `100%`).
 - `latest,mean,max` is the send queue. Near 0 means on schedule. If it
   grows, all workers are busy: the origin is too slow, or the cap too low.
   At 1,000 (`--output-http-queue-len`) `gor` stops reading the file; it
@@ -91,7 +86,7 @@ count limit. For a count or a time window, convert only part of the log:
 
 ```sh
 # replay for 30 minutes, then stop
-gor --input-file 'requests.gor|100%' --exit-after 30m ...
+./replay.sh requests.gor --exit-after 30m
 
 # the first 100k requests
 zcat access.log.2.gz | head -n 100000 | ./nginx-to-gor.py /dev/stdin > first-100k.gor
@@ -101,7 +96,7 @@ zcat access.log.2.gz | grep -F '[25/Dec/2026:14:' | ./nginx-to-gor.py /dev/stdin
 ```
 
 Start at 1x with a peak hour, then raise the speed to find the headroom
-(`|300%` of a normal hour is about a crawler day). Check that the machine
+(`SPEED=300%` of a normal hour is about a crawler day). Check that the machine
 running `gor` isn't the bottleneck.
 
 Test the converter with `python3 -m unittest test_nginx_to_gor.py`.
