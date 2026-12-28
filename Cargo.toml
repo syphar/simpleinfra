@@ -6,4 +6,5 @@ members = [
     "crates/fastly-access-log",
     "setup-deploy-keys",
     "ansible/roles/dev-desktop/files/team_login",
+    "terragrunt/modules/docs-rs/load-test/nginx-to-gor",
 ]

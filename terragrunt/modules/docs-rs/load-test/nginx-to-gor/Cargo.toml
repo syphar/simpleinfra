@@ -1,0 +1,9 @@
+[package]
+name = "nginx-to-gor"
+description = "Convert legacy docs.rs nginx access logs into a GoReplay input file"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+flate2 = "1.2.0"

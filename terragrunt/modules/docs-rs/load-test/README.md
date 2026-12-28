@@ -99,3 +99,12 @@ Start at 1x with a peak hour, then raise the speed to find the headroom
 running `gor` isn't the bottleneck.
 
 Test the converter with `python3 -m unittest test_nginx_to_gor.py`.
+
+`nginx-to-gor/` is a Rust port with the same output (apart from the request
+IDs), about 4x faster: a day of logs (92M requests) takes ~55s instead of
+minutes. Decompressing with `pigz -dc access.log.2.gz | ... /dev/stdin` halves
+that again.
+
+```sh
+cargo run --release -p nginx-to-gor -- access.log.2.gz access.log.1 access.log > requests.gor
+```
