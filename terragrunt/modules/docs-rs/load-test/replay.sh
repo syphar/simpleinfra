@@ -9,11 +9,42 @@ shift
 # gor treats the name as a pattern; fail early on a typo.
 [[ -r $input ]] || { echo "cannot read $input" >&2; exit 1; }
 
+log=$(mktemp)
+start=$(date -u +%FT%TZ)
+start_s=$(date +%s)
+
+# Printed at the end, also after Ctrl-C.
+summary() {
+    echo
+    echo "start: $start  end: $(date -u +%FT%TZ)  (UTC, for Datadog)"
+    awk -v secs=$(($(date +%s) - start_s)) -F'[:,]' '
+        /^ ?output_http:[0-9]/ {
+            n++; sent += $5
+            if ($4 > qmax) qmax = $4
+            if (n > 1 && (rmin == "" || $6 < rmin)) rmin = $6
+            if ($6 > rmax) rmax = $6
+            if ($7 > gmax) gmax = $7
+            if ($3 > 10) { behind++; if (!first) first = (n - 1) * 5 }
+            if ($2 >= 1000) full++
+        }
+        END {
+            if (!n) { print "no stats from gor"; exit }
+            printf "sent: %d requests, %.0f/s on average (min %d/s, max %d/s per 5s)\n", sent, sent / (secs > 0 ? secs : 1), rmin, rmax
+            printf "max open (goroutines): %d, max queue: %d\n", gmax, qmax
+            if (behind) printf "BEHIND SCHEDULE in %d of %d windows, first after ~%ds%s\n", behind, n, first, full ? "; queue was full, gor fell behind for good" : ""
+            else print "on schedule: the queue never backed up"
+        }' "$log"
+    rm -f "$log"
+}
+trap summary EXIT
+trap 'exit 130' INT
+
 # Searches are skipped because docs.rs forwards them to the real crates.io.
-exec gor --input-file "$input|${SPEED:-100%}" \
+# tee -i keeps logging when Ctrl-C stops gor.
+"${GOR:-gor}" --input-file "$input|${SPEED:-100%}" \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
     --output-http-workers-min 300 --output-http-workers 1500 \
     --output-http-timeout 10s \
     --http-disallow-url '^/releases/search' \
     --stats --output-http-stats \
-    "$@"
+    "$@" 2>&1 | tee -i "$log"

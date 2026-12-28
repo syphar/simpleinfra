@@ -26,6 +26,10 @@ HEAD requests are replayed, since the log has no request bodies.
 ./replay.sh requests.gor
 ```
 
+`replay.sh` prints a summary at the end, also after Ctrl-C: start and end time
+(UTC, for Datadog), requests sent and the rate, max open requests and queue,
+and whether the replay fell behind schedule.
+
 - `gor` replaces the Host header with the `--output-http` host, which is
   what the load balancer's listener rule expects.
 - `--output-http-timeout 10s` cancels slower requests; a docs.rs page taking
