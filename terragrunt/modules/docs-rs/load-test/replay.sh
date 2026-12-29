@@ -47,7 +47,7 @@ trap 'exit 130' INT
 "${GOR:-gor}" --input-file "$input|${SPEED:-100%}" --input-file-read-depth 10000 \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
     --output-http-workers-min 500 --output-http-workers 5000 \
-    --output-http-timeout 10s \
+    --output-http-timeout 130s \
     --http-disallow-url '^/releases/search' \
     --stats --output-http-stats \
     "$@" 2>&1 | tee -i "$log"

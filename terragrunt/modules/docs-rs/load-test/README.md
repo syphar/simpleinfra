@@ -35,8 +35,9 @@ and whether the replay fell behind schedule.
   ~1,000 requests per second, without a queue showing.
 - `gor` replaces the Host header with the `--output-http` host, which is
   what the load balancer's listener rule expects.
-- `--output-http-timeout 10s` cancels slower requests; a docs.rs page taking
-  over 10s counts as failed anyway, and it frees the worker.
+- `--output-http-timeout 130s`: above prod's request timeout of 120s, so slow
+  requests end with docs.rs's own timeout (a 5xx in Datadog) rather than
+  `gor` giving up (a 460), and p95 stays measurable on cold caches.
 - `--http-disallow-url '^/releases/search'` skips searches: docs.rs forwards
   them to the real crates.io, where all docs.rs requests with the token share
   one rate limit. Exceeding it could block live docs.rs too. Keep this in
