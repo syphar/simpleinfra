@@ -9,7 +9,8 @@ shift
 # gor treats the name as a pattern; fail early on a typo.
 [[ -r $input ]] || { echo "cannot read $input" >&2; exit 1; }
 
-log=$(mktemp)
+# kept after the run, next to where it was started
+log="$PWD/replay-$(date -u +%Y%m%dT%H%M%SZ).log"
 start=$(date -u +%FT%TZ)
 start_s=$(date +%s)
 
@@ -34,7 +35,7 @@ summary() {
             if (behind) printf "BEHIND SCHEDULE in %d of %d windows, first after ~%ds%s\n", behind, n, first, full ? "; queue was full, gor fell behind for good" : ""
             else print "on schedule: the queue never backed up"
         }' "$log"
-    rm -f "$log"
+    echo "gor output: $log"
 }
 trap summary EXIT
 trap 'exit 130' INT
