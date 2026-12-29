@@ -50,12 +50,13 @@ and whether the replay fell behind schedule.
 
 ### Workers
 
-Open requests are rate × latency. The settings above are sized for crawler
-days, 3k requests per second at ~100 ms p95, so about 300 open:
+Open requests are rate × latency. The settings above are sized for up to
+5k requests per second at a few hundred ms, so about 1,000–1,500 open:
 
-- `--output-http-workers-min 300`: the converter sends each second's requests
-  in 10 bursts (300 each at 3k/s), so start with that many.
-- `--output-http-workers 1500`: a cap well above normal need. Without it, a
+- `--output-http-workers-min 500`: the converter sends each second's requests
+  in 10 bursts (500 each at 5k/s), so start with that many.
+- `--output-http-workers 5000`: a cap well above normal need. Each worker
+  holds a connection, so `ulimit -n` must be above 5,100; the script checks. Without it, a
   slow origin makes `gor` open thousands of connections and the slowness
   only shows as latency. With it, requests queue up and the replay falls
   behind, which the stats show.

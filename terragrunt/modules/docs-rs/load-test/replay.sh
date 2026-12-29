@@ -9,6 +9,9 @@ shift
 # gor treats the name as a pattern; fail early on a typo.
 [[ -r $input ]] || { echo "cannot read $input" >&2; exit 1; }
 
+# Each worker holds a connection, so 5000 workers need more open files.
+(( $(ulimit -n) > 5100 )) || { echo "ulimit -n is $(ulimit -n), need > 5100 for 5000 workers" >&2; exit 1; }
+
 # kept after the run, next to where it was started
 log="$PWD/replay-$(date -u +%Y%m%dT%H%M%SZ).log"
 start=$(date -u +%FT%TZ)
@@ -46,7 +49,7 @@ trap 'exit 130' INT
 # ~1,000 requests per second whatever the speed.
 "${GOR:-gor}" --input-file "$input|${SPEED:-100%}" --input-file-read-depth 10000 \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
-    --output-http-workers-min 300 --output-http-workers 1500 \
+    --output-http-workers-min 500 --output-http-workers 5000 \
     --output-http-timeout 10s \
     --http-disallow-url '^/releases/search' \
     --stats --output-http-stats \
