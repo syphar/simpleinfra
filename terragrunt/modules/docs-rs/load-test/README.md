@@ -30,6 +30,9 @@ HEAD requests are replayed, since the log has no request bodies.
 (UTC, for Datadog), requests sent and the rate, max open requests and queue,
 and whether the replay fell behind schedule.
 
+- `--input-file-read-depth 10000`: `gor` reads at most that many records
+  ahead and refills every 100ms, so the default of 100 caps any replay at
+  ~1,000 requests per second, without a queue showing.
 - `gor` replaces the Host header with the `--output-http` host, which is
   what the load balancer's listener rule expects.
 - `--output-http-timeout 10s` cancels slower requests; a docs.rs page taking

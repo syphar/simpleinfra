@@ -42,7 +42,9 @@ trap 'exit 130' INT
 
 # Searches are skipped because docs.rs forwards them to the real crates.io.
 # tee -i keeps logging when Ctrl-C stops gor.
-"${GOR:-gor}" --input-file "$input|${SPEED:-100%}" \
+# gor reads at most read-depth records per 100ms; the default 100 caps it at
+# ~1,000 requests per second whatever the speed.
+"${GOR:-gor}" --input-file "$input|${SPEED:-100%}" --input-file-read-depth 10000 \
     --output-http https://ecs.docs-rs-prod.rust-lang.net \
     --output-http-workers-min 300 --output-http-workers 1500 \
     --output-http-timeout 10s \
