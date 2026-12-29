@@ -56,7 +56,7 @@ Open requests are rate × latency. The settings above are sized for up to
 - `--output-http-workers-min 500`: the converter sends each second's requests
   in 10 bursts (500 each at 5k/s), so start with that many.
 - `--output-http-workers 5000`: a cap well above normal need. Each worker
-  holds a connection, so `ulimit -n` must be above 5,100; the script checks. Without it, a
+  holds a connection, so `ulimit -n` must be above ~5,100. Without it, a
   slow origin makes `gor` open thousands of connections and the slowness
   only shows as latency. With it, requests queue up and the replay falls
   behind, which the stats show.

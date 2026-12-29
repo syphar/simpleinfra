@@ -9,9 +9,6 @@ shift
 # gor treats the name as a pattern; fail early on a typo.
 [[ -r $input ]] || { echo "cannot read $input" >&2; exit 1; }
 
-# Each worker holds a connection, so 5000 workers need more open files.
-(( $(ulimit -n) > 5100 )) || { echo "ulimit -n is $(ulimit -n), need > 5100 for 5000 workers" >&2; exit 1; }
-
 # kept after the run, next to where it was started
 log="$PWD/replay-$(date -u +%Y%m%dT%H%M%SZ).log"
 start=$(date -u +%FT%TZ)
